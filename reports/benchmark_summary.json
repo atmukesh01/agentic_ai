@@ -1,0 +1,14 @@
+{
+  "mode": "mock",
+  "chaining_pass_rate": 1.0,
+  "chaining_cases": 4,
+  "chaining_avg_cost_usd": 0.000479,
+  "routing_accuracy": 1.0,
+  "routing_cases": 8,
+  "routing_avg_cost_usd": 0.000516,
+  "eval_opt_acceptance_rate": 1.0,
+  "eval_opt_avg_iterations": 3.0,
+  "eval_opt_avg_score_delta": 5.0,
+  "total_tokens_evaluated": 15129,
+  "total_estimated_cost_usd": 0.020555
+}
