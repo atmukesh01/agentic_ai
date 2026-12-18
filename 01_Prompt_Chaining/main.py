@@ -12,7 +12,7 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from shared.display import print_panel, print_rule, print_text, prompt_numbered_choice  # noqa: E402
-from shared.llm_client import LLMClient  # noqa: E402
+from shared.llm_client import create_cli_client  # noqa: E402
 
 if __package__:
     from .workflow import FitnessProfile, run_prompt_chaining_workflow  # noqa: E402
@@ -103,17 +103,19 @@ def print_result(result) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run the Fitness Prompt Chaining workflow.")
     parser.add_argument("--demo", action="store_true", help="Run built-in fitness demo without prompts.")
+    parser.add_argument("--mock", action="store_true", help="Use offline mock mode instead of a live API key.")
     parser.add_argument("--json", action="store_true", help="Output structured JSON.")
     args = parser.parse_args()
 
-    client = LLMClient()
+    client = create_cli_client(use_mock=args.mock)
     profile = DEMO_PROFILE if args.demo else prompt_user_profile()
     result = run_prompt_chaining_workflow(profile, client=client)
 
     if args.json:
         print(json.dumps(result.to_dict(), indent=2))
     else:
-        print_rule(f"[bold]Workflow 1: Fitness Prompt Chaining ({client.mode.upper()} mode)")
+        provider_tag = f"{client.provider_name.upper()} LIVE" if client.mode == "live" else "MOCK"
+        print_rule(f"[bold]Workflow 1: Fitness Prompt Chaining ({provider_tag} mode)")
         print_result(result)
 
 

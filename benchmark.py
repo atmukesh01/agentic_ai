@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import argparse
 import importlib
 import json
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from shared.display import print_table, print_text
-from shared.llm_client import LLMClient
+from shared.llm_client import LLMClient, create_cli_client
 
 chaining_wf = importlib.import_module("01_Prompt_Chaining.workflow")
 routing_wf = importlib.import_module("02_Routing.workflow")
@@ -60,9 +61,9 @@ class BenchmarkSummary:
         return asdict(self)
 
 
-def run_benchmark(save_reports: bool = True) -> BenchmarkSummary:
+def run_benchmark(client: LLMClient | None = None, save_reports: bool = True) -> BenchmarkSummary:
     """Execute labeled benchmarks for Prompt Chaining, Routing, and Evaluator-Optimizer."""
-    client = LLMClient()
+    active_client = client or LLMClient(mode="live")
     total_tokens = 0
     total_cost = 0.0
 
@@ -70,7 +71,7 @@ def run_benchmark(save_reports: bool = True) -> BenchmarkSummary:
     chaining_passed = 0
     chaining_costs: list[float] = []
     for profile in CHAINING_DATASET:
-        res = chaining_wf.run_prompt_chaining_workflow(profile, client=client)
+        res = chaining_wf.run_prompt_chaining_workflow(profile, client=active_client)
         beginner_safe = not (profile.experience_level == "beginner" and res.blueprint.recommended_days_per_week > 4)
         if res.gate_check.passed and beginner_safe and res.workout_schedule and res.nutrition_recovery_plan:
             chaining_passed += 1
@@ -82,7 +83,7 @@ def run_benchmark(save_reports: bool = True) -> BenchmarkSummary:
     routing_correct = 0
     routing_costs: list[float] = []
     for query, expected_cat in ROUTING_DATASET:
-        res = routing_wf.run_routing_workflow(query, client=client)
+        res = routing_wf.run_routing_workflow(query, client=active_client)
         if res.decision.category == expected_cat:
             routing_correct += 1
         routing_costs.append(res.trace.total_cost_usd)
@@ -94,7 +95,7 @@ def run_benchmark(save_reports: bool = True) -> BenchmarkSummary:
     iterations_list: list[int] = []
     deltas: list[int] = []
     for task in EVAL_OPT_TASKS:
-        res = eval_opt_wf.run_evaluator_optimizer_workflow(task, max_iterations=4, target_score=8, client=client)
+        res = eval_opt_wf.run_evaluator_optimizer_workflow(task, max_iterations=4, target_score=8, client=active_client)
         if res.accepted:
             accepted_count += 1
         iterations_list.append(res.iterations_used)
@@ -103,7 +104,7 @@ def run_benchmark(save_reports: bool = True) -> BenchmarkSummary:
         total_cost += res.trace.total_cost_usd
 
     summary = BenchmarkSummary(
-        mode=client.mode,
+        mode=active_client.mode,
         chaining_pass_rate=round(chaining_passed / len(CHAINING_DATASET), 4),
         chaining_cases=len(CHAINING_DATASET),
         chaining_avg_cost_usd=round(sum(chaining_costs) / len(chaining_costs), 6),
@@ -142,8 +143,7 @@ def run_benchmark(save_reports: bool = True) -> BenchmarkSummary:
     return summary
 
 
-def main() -> None:
-    summary = run_benchmark(save_reports=True)
+def print_summary(summary: BenchmarkSummary) -> None:
     rows = [
         [
             "01_Prompt_Chaining",
@@ -174,6 +174,16 @@ def main() -> None:
         f"Est. Cost: ${summary.total_estimated_cost_usd:.6f} | "
         f"Saved to reports/benchmark_summary.json & reports/benchmark_report.md[/dim]"
     )
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Run empirical benchmark across all 3 fitness workflows.")
+    parser.add_argument("--mock", action="store_true", help="Use offline mock mode instead of a live API key.")
+    args = parser.parse_args()
+
+    client = create_cli_client(use_mock=args.mock)
+    summary = run_benchmark(client=client, save_reports=True)
+    print_summary(summary)
 
 
 if __name__ == "__main__":

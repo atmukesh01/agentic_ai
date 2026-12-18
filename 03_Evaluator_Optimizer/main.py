@@ -12,7 +12,7 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from shared.display import print_panel, print_rule, print_table, print_text, prompt_numbered_choice  # noqa: E402
-from shared.llm_client import LLMClient  # noqa: E402
+from shared.llm_client import create_cli_client  # noqa: E402
 
 if __package__:
     from .workflow import run_evaluator_optimizer_workflow  # noqa: E402
@@ -101,10 +101,11 @@ def main() -> None:
     parser.add_argument("--task", type=str, help="Custom workout plan request.")
     parser.add_argument("--max-iterations", type=int, default=4, help="Maximum refinement iterations.")
     parser.add_argument("--target-score", type=int, default=8, help="Minimum passing score (1-10).")
+    parser.add_argument("--mock", action="store_true", help="Use offline mock mode instead of a live API key.")
     parser.add_argument("--json", action="store_true", help="Output structured JSON.")
     args = parser.parse_args()
 
-    client = LLMClient()
+    client = create_cli_client(use_mock=args.mock)
 
     if args.task:
         task, target_score, max_iterations = args.task, args.target_score, args.max_iterations
@@ -123,7 +124,8 @@ def main() -> None:
     if args.json:
         print(json.dumps(result.to_dict(), indent=2))
     else:
-        print_rule(f"[bold]Workflow 3: Fitness Evaluator-Optimizer ({client.mode.upper()} mode)")
+        provider_tag = f"{client.provider_name.upper()} LIVE" if client.mode == "live" else "MOCK"
+        print_rule(f"[bold]Workflow 3: Fitness Evaluator-Optimizer ({provider_tag} mode)")
         print_result(result)
 
 

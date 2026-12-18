@@ -2,19 +2,20 @@
 
 from __future__ import annotations
 
+import argparse
 import importlib
 
 from shared.display import print_rule
-from shared.llm_client import LLMClient
+from shared.llm_client import LLMClient, create_cli_client
 
 
-def main() -> None:
-    client = LLMClient()
-    print_rule(f"[bold blue]Fitness LLM Workflows Demo ({client.mode.upper()} mode)")
+def run_demos(client: LLMClient) -> None:
+    provider_tag = f"{client.provider_name.upper()} LIVE" if client.mode == "live" else "MOCK"
+    print_rule(f"[bold blue]Fitness LLM Workflows Demo ({provider_tag} mode)")
 
     chaining_main = importlib.import_module("01_Prompt_Chaining.main")
     chaining_wf = importlib.import_module("01_Prompt_Chaining.workflow")
-    print_rule("[bold]1) Workflow: Prompt Chaining (Fitness Blueprint -> Gate -> Schedule -> Nutrition)")
+    print_rule("[bold]1) Workflow: Prompt Chaining (Goal, Weight, Level, Gender -> Chain)")
     chaining_res = chaining_wf.run_prompt_chaining_workflow(chaining_main.DEMO_PROFILE, client=client)
     chaining_main.print_result(chaining_res)
 
@@ -34,6 +35,15 @@ def main() -> None:
         client=client,
     )
     eval_opt_main.print_result(opt_res)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Run demos for all 3 Fitness LLM workflows.")
+    parser.add_argument("--mock", action="store_true", help="Use offline mock mode instead of a live API key.")
+    args = parser.parse_args()
+
+    client = create_cli_client(use_mock=args.mock)
+    run_demos(client)
 
 
 if __name__ == "__main__":

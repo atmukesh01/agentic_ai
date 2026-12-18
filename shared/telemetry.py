@@ -12,6 +12,12 @@ from pathlib import Path
 MODEL_PRICING_PER_1K: dict[str, tuple[float, float]] = {
     "gpt-4o-mini": (0.00015, 0.00060),
     "gpt-4o": (0.00250, 0.01000),
+    "gemini-2.5-flash": (0.00015, 0.00060),
+    "gemini-2.5-pro": (0.00125, 0.00500),
+    "llama-3.1-8b-instant": (0.00005, 0.00008),
+    "llama-3.3-70b-versatile": (0.00059, 0.00079),
+    "openai/gpt-4o-mini": (0.00015, 0.00060),
+    "openai/gpt-4o": (0.00250, 0.01000),
 }
 
 

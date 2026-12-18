@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import importlib
+import os
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
@@ -33,6 +35,35 @@ class TestSharedClientAndTelemetry(unittest.TestCase):
         self.assertGreater(res.prompt_tokens, 0)
         self.assertGreater(res.completion_tokens, 0)
         self.assertGreater(res.estimated_cost_usd, 0.0)
+
+    def test_live_mode_requires_api_key(self) -> None:
+        clean_env = {
+            k: v for k, v in os.environ.items()
+            if k not in {"OPENAI_API_KEY", "GEMINI_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY"}
+        }
+        with patch.dict(os.environ, clean_env, clear=True):
+            with patch("shared.llm_client.load_dotenv_file"):
+                with self.assertRaises(RuntimeError):
+                    LLMClient(mode="live")
+
+    def test_live_mode_detects_gemini_and_groq_providers(self) -> None:
+        clean_env = {
+            k: v for k, v in os.environ.items()
+            if k not in {"OPENAI_API_KEY", "GEMINI_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY"}
+        }
+        with patch.dict(os.environ, {**clean_env, "GEMINI_API_KEY": "test-gemini-key"}, clear=True):
+            with patch("shared.llm_client.load_dotenv_file"):
+                client = LLMClient(mode="live")
+                self.assertEqual(client.provider_name, "gemini")
+                self.assertEqual(client.resolve_model("fast"), "gemini-2.5-flash")
+                self.assertEqual(client.resolve_model("smart"), "gemini-2.5-pro")
+
+        with patch.dict(os.environ, {**clean_env, "GROQ_API_KEY": "test-groq-key"}, clear=True):
+            with patch("shared.llm_client.load_dotenv_file"):
+                client = LLMClient(mode="live")
+                self.assertEqual(client.provider_name, "groq")
+                self.assertEqual(client.resolve_model("fast"), "llama-3.1-8b-instant")
+                self.assertEqual(client.resolve_model("smart"), "llama-3.3-70b-versatile")
 
 
 class TestPromptChainingWorkflow(unittest.TestCase):
@@ -157,7 +188,7 @@ class TestEvaluatorOptimizerWorkflow(unittest.TestCase):
 
 class TestBenchmarkSuite(unittest.TestCase):
     def test_fitness_benchmark_passes_all_baselines(self) -> None:
-        summary = run_benchmark(save_reports=False)
+        summary = run_benchmark(client=LLMClient(mode="mock"), save_reports=False)
         self.assertEqual(summary.chaining_pass_rate, 1.0)
         self.assertEqual(summary.routing_accuracy, 1.0)
         self.assertEqual(summary.eval_opt_acceptance_rate, 1.0)

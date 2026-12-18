@@ -12,7 +12,7 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from shared.display import print_panel, print_rule, prompt_numbered_choice  # noqa: E402
-from shared.llm_client import LLMClient  # noqa: E402
+from shared.llm_client import create_cli_client  # noqa: E402
 
 if __package__:
     from .workflow import run_routing_workflow  # noqa: E402
@@ -65,17 +65,19 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Run the Fitness Routing workflow.")
     parser.add_argument("--demo", action="store_true", help="Run built-in fitness demo queries.")
     parser.add_argument("--query", type=str, help="Route a single fitness question.")
+    parser.add_argument("--mock", action="store_true", help="Use offline mock mode instead of a live API key.")
     parser.add_argument("--json", action="store_true", help="Output structured JSON.")
     args = parser.parse_args()
 
-    client = LLMClient()
+    client = create_cli_client(use_mock=args.mock)
+    provider_tag = f"{client.provider_name.upper()} LIVE" if client.mode == "live" else "MOCK"
 
     if args.query:
         res = run_routing_workflow(args.query, client=client)
         if args.json:
             print(json.dumps(res.to_dict(), indent=2))
         else:
-            print_rule(f"[bold]Workflow 2: Fitness Routing ({client.mode.upper()} mode)")
+            print_rule(f"[bold]Workflow 2: Fitness Routing ({provider_tag} mode)")
             print_result(1, res)
         return
 
@@ -84,12 +86,12 @@ def main() -> None:
         if args.json:
             print(json.dumps([r.to_dict() for r in results], indent=2))
         else:
-            print_rule(f"[bold]Workflow 2: Fitness Routing Demo ({client.mode.upper()} mode)")
+            print_rule(f"[bold]Workflow 2: Fitness Routing Demo ({provider_tag} mode)")
             for idx, res in enumerate(results, start=1):
                 print_result(idx, res)
         return
 
-    print_rule(f"[bold]Workflow 2: Fitness Routing Interactive ({client.mode.upper()} mode)")
+    print_rule(f"[bold]Workflow 2: Fitness Routing Interactive ({provider_tag} mode)")
     counter = 1
     while True:
         user_query = prompt_user_query()
